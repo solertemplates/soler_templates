@@ -46,6 +46,12 @@ function E(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=nul
 function btn(t,f,c){const b=E('button',c||'',t);b.onclick=f;return b}
 const st={g(k,d){try{const v=localStorage.getItem('st_'+k);return v?JSON.parse(v):d}catch(e){return d}},s(k,v){try{localStorage.setItem('st_'+k,JSON.stringify(v))}catch(e){}}};
 let lang=st.g('lang','Inglés'),S=null,last=st.g('last',null);
+const idb={open(){return new Promise((ok,no)=>{const r=indexedDB.open('soler',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})},
+ async get(k){try{const d=await idb.open();return await new Promise((ok,no)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})}catch(e){return undefined}},
+ async set(k,v){try{const d=await idb.open();return await new Promise((ok,no)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>ok(true);t.onerror=()=>no(t.error)})}catch(e){return false}}};
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+const hs=s=>{let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return h};
+function saveHist(d){const a=st.g('hist',[]);a.unshift({id:Date.now(),nombre:String(d.nombre_tarea||d.resumen||'Tarea').slice(0,40),fecha:new Date().toLocaleString('es',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}),data:d});st.s('hist',a.slice(0,30))}
 const b64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=()=>no(new Error('No se pudo leer la imagen'));r.readAsDataURL(b)});
 async function G(p,o){o=o||{};const k=(st.g('gk','')||'').trim(),md=(st.g('gm','')||'gemini-3.5-flash').trim();
  if(!k)throw{code:'not_granted',message:'Falta la clave de Gemini. Ábrela arriba en “🔑 Clave de Gemini” y pégala.'};
@@ -96,9 +102,10 @@ const lis=a=>{const u=E('ul');L(a).forEach(x=>u.append(E('li','',x)));return u};
 function timer(){const w=E('div'),t=E('div','t2','20:00'),inf=E('p','mut','');let left=1200,iv=null;
  const f=()=>{const m=Math.floor(left/60),s=left%60;t.textContent=m+':'+String(s).padStart(2,'0')};
  const stop=()=>{clearInterval(iv);iv=null};
- const go=btn('Empezar',()=>{if(iv){stop();go.textContent='Seguir';return}go.textContent='Pausa';iv=setInterval(()=>{left--;f();if(left===600)toast('Van 10 minutos. ¡Dale!');if(left===120)toast('Quedan 2 minutos.');if(left===30)toast('Quedan 30 segundos.');if(left<=0){stop();fin()}},1000)},'big');
+ const go=btn('Empezar',()=>{if(iv){stop();go.textContent='Seguir';return}go.textContent='Pausa';iv=setInterval(()=>{left--;f();if(left===600)toast('Van 10 minutos. ¡Dale!');if(left===300)toast('Quedan 5 minutos.');if(left===120)toast('Quedan 2 minutos.');if(left===30)toast('Quedan 30 segundos.');if(left<=0){stop();fin();toast('¡Se acabó el tiempo!')}},1000)},'big');
  const fin=()=>{stop();const sec=1200-left,a=st.g('retos',[]);a.push({seg:sec,dia:new Date().toISOString().slice(0,10)});st.s('retos',a);inf.textContent='Guardado: tardaste '+Math.floor(sec/60)+' min '+sec%60+' s.'};
  w.append(t,go,btn('Terminé',fin),inf);return w}
+let TMR=null;const tmr=()=>TMR||(TMR=timer());
 function show(d,res){res.textContent='';const al=[];
  const sv=st.g('plant',[]),txt=JSON.stringify(d.temas||'')+(d.resumen||'');sv.forEach(p=>{if(p.tema&&txt.toLowerCase().includes(p.tema.toLowerCase()))al.push('Ojo: tu plantilla guardada “'+p.tema+'” puede encajar con esta tarea.')});
  if(d.faltan)al.push('Falta por leer: '+d.faltan+'. Sube otra captura si hace falta.');
@@ -107,10 +114,10 @@ function show(d,res){res.textContent='';const al=[];
  res.append(sec('Hashtags exactos',(()=>{const h=L(d.hashtags);const w=E('div');if(h.length){w.append(cp(h.join(' ')));h.forEach(x=>w.append(cp(x)))}return w})()));
  res.append(sec('3 títulos',cps(d.titulos)),sec('3 descripciones (menos de 20 caracteres)',cps(d.descripciones,1)),sec('Texto para arriba',cps(d.texto_arriba)),sec('Texto para abajo',cps(d.texto_abajo)));
  res.append(sec('Temas e ideas de POV (punto de vista)',lis(d.temas),lis(d.povs)),sec('Música de la tarea',E('p','',d.musica||'No se leyó música.')),sec('Consejos pro',lis(d.consejos)),sec('Requisitos',lis(d.requisitos)),sec('Ejemplos y usos',lis(d.ejemplos)));
- const ps=E('div');L(d.pasos).forEach(p=>{const l=E('label','ck');const c=E('input');c.type='checkbox';l.append(c,E('span','',p.slice(0,50)));ps.append(l)});
- res.append(sec('Pasos en CapCut',ps));
+ const ps=E('div'),P=L(d.pasos),pk='pasos_'+hs(JSON.stringify(d.pasos||[])),pv=st.g(pk,{}),pg=E('p','pr');const upd=()=>{pg.textContent=P.filter((_,i)=>pv[i]).length+' de '+P.length+' pasos'};P.forEach((p,i)=>{const l=E('label','ck');const c=E('input');c.type='checkbox';c.checked=!!pv[i];c.onchange=()=>{pv[i]=c.checked;st.s(pk,pv);upd()};l.append(c,E('span','',p.slice(0,50)));ps.append(l)});upd();
+ res.append(sec('Pasos en CapCut',pg,ps));
  res.append(sec('Nombres para buscar en CapCut',E('p','mut','Los nombres cambian: compruébalos en tu app.'),E('b','','Transiciones'),cps(d.transiciones),E('b','','Efectos'),cps(d.efectos),E('b','','Estilos de texto'),cps(d.estilos_texto)));
- res.append(sec('Reto de 20 minutos (opcional)',timer()));
+ 
  const z=btn('Descargar paquete (ZIP)',async function(){this.disabled=true;try{await dl('soler-template.zip',await zip(d))}catch(e){toast(errTxt(e))}this.disabled=false},'big');
  res.append(sec('Paquete',z,E('p','mut','Trae PNG y una hoja con todo. No se envía directo a CapCut: lo importas tú.')))}
 const T={};
@@ -118,17 +125,23 @@ T['Analizar']=m=>{let files=[];
  const inp=E('input');inp.type='file';inp.accept='image/*';inp.multiple=true;inp.hidden=true;
  const th=E('div','th'),cnt=E('p','mut'),pr=E('p','pr'),res=E('div');
  const go=btn('Analizar',run,'big');
- function draw(){th.textContent='';files.forEach((f,i)=>{const im=E('img');im.src=f.url;im.title='Tocar para quitar';im.onclick=()=>{URL.revokeObjectURL(f.url);files.splice(i,1);draw()};th.append(im)});cnt.textContent=files.length+' de 16';go.disabled=!files.length}
- inp.onchange=async()=>{const a=[...inp.files].slice(0,16-files.length);inp.value='';pr.textContent='Preparando capturas...';for(const f of a){try{files.push(await shrink(f))}catch(e){toast(e.message)}}pr.textContent='';draw()};
+ const persist=()=>{idb.set('caps',files.map(f=>f.url))};
+ const hl=E('div');
+ const drawH=()=>{hl.textContent='';const a=st.g('hist',[]);if(!a.length){hl.append(E('p','mut','Aquí se guardan tus análisis. Se borran solo cuando tú lo decides.'));return}
+  a.forEach(h=>{const r=E('div','cp'),bx=E('div');bx.style.cssText='display:flex;gap:6px;flex:none';r.append(E('span','',h.nombre+' · '+h.fecha));bx.append(btn('Ver',()=>{show(h.data,res);res.scrollIntoView({behavior:'smooth'})},'sm'),btn('Borrar',()=>{if(!confirm('¿Borrar este análisis del historial?'))return;st.s('hist',st.g('hist',[]).filter(x=>x.id!==h.id));drawH()},'sm'));r.append(bx);hl.append(r)})};
+ const clr=btn('🧹 Limpiar capturas y resultado',()=>{if(!confirm('¿Borrar las capturas y el resultado de la pantalla? Tu historial se queda guardado.'))return;files=[];persist();res.textContent='';pr.textContent='';draw();toast('Listo: todo limpio')},'big');
+ function draw(){th.textContent='';files.forEach((f,i)=>{const im=E('img');im.src=f.url;im.title='Tocar para quitar';im.onclick=()=>{files.splice(i,1);persist();draw()};th.append(im)});cnt.textContent=files.length+' de 16';go.disabled=!files.length}
+ inp.onchange=async()=>{const a=[...inp.files].slice(0,16-files.length);inp.value='';pr.textContent='Preparando capturas...';for(const f of a){try{files.push(await shrink(f))}catch(e){toast(e.message)}}pr.textContent='';persist();draw()};
  async function run(){go.disabled=true;res.textContent='';try{let tx='';
   for(let i=0;i<files.length;i+=4){const g=files.slice(i,i+4),a=i+1,b=i+g.length;pr.textContent='Leyendo capturas '+a+' a '+b+' de '+files.length+'...';
    const t=await retry(async()=>(await S('Estas '+g.length+' imágenes son las capturas '+a+' a '+b+' de una tarea de plantillas de CapCut, en orden. Transcribe con mucho cuidado TODO el texto de cada una: títulos, reglas, hashtags exactos, fechas, recompensa, requisitos, música, ejemplos y usos. Marca [ilegible] lo que no se lea y di de qué captura es. No inventes nada.',{images:g.map(x=>x.blob),cache:false})).text,x=>pr.textContent=x);
    tx+='\n=== CAPTURAS '+a+' A '+b+' ===\n'+t}
   pr.textContent='Analizando todo junto...';
-  const d=await retry(()=>S.json(R()+'\nCon esta transcripción de una tarea de plantillas de CapCut, responde SOLO con un objeto JSON con estas claves: dias_restantes (texto o null), resumen, hashtags (exactos, sin traducir), titulos (3), descripciones (3, cada una de menos de 20 caracteres, con palabras de tendencia), texto_arriba (3), texto_abajo (3), duracion (la de la tarea, o 10 a 20 segundos con mínimo 10), temas, povs, musica (la de la tarea, o vacío), consejos, requisitos, ejemplos (cada uno con su uso), pasos (máximo 50 caracteres cada uno, con verbo: elegir clips, fondo 9 por 16, música, cortar en el golpe fuerte, filtro, marco 1 por 1, máscara cuadrada a cada clip, zoom lento con 2 keyframes por foto, transiciones, efectos, texto, revisar requisitos, publicar), transiciones (2 o 3 nombres), efectos (2 o 3 nombres), estilos_texto (2 o 3 nombres), faltan (qué no se leyó y qué captura repetir, o vacío). La recompensa es opcional y un extra.\n\nTRANSCRIPCIÓN:\n'+tx,{cache:false,modelTier:'default'}),x=>pr.textContent=x);
-  pr.textContent='';last=d;st.s('last',d);show(d,res)}catch(e){pr.textContent=errTxt(e)}go.disabled=!files.length}
- m.append(btn('Elegir capturas de mi fototeca',()=>inp.click(),'big'),inp,th,cnt,go,pr,res);draw();
- if(last)m.append(btn('Ver el último análisis',()=>show(last,res)))};
+  const d=await retry(()=>S.json(R()+'\nCon esta transcripción de una tarea de plantillas de CapCut, responde SOLO con un objeto JSON con estas claves: nombre_tarea (nombre corto de la tarea, máximo 40 caracteres), dias_restantes (texto o null), resumen, hashtags (exactos, sin traducir), titulos (3), descripciones (3, cada una de menos de 20 caracteres, con palabras de tendencia), texto_arriba (3), texto_abajo (3), duracion (la de la tarea, o 10 a 20 segundos con mínimo 10), temas, povs, musica (la de la tarea, o vacío), consejos, requisitos, ejemplos (cada uno con su uso), pasos (máximo 50 caracteres cada uno, con verbo: elegir clips, fondo 9 por 16, música, cortar en el golpe fuerte, filtro, marco 1 por 1, máscara cuadrada a cada clip, zoom lento con 2 keyframes por foto, transiciones, efectos, texto, revisar requisitos, publicar), transiciones (2 o 3 nombres), efectos (2 o 3 nombres), estilos_texto (2 o 3 nombres), faltan (qué no se leyó y qué captura repetir, o vacío). La recompensa es opcional y un extra.\n\nTRANSCRIPCIÓN:\n'+tx,{cache:false,modelTier:'default'}),x=>pr.textContent=x);
+  pr.textContent='';last=d;st.s('last',d);saveHist(d);drawH();show(d,res)}catch(e){pr.textContent=errTxt(e)}go.disabled=!files.length}
+ m.append(clr,sec('Reto de 20 minutos (opcional)',tmr()),btn('Elegir capturas de mi fototeca',()=>inp.click(),'big'),inp,th,cnt,go,pr,res);draw();
+ idb.get('caps').then(a=>{if(a&&a.length&&!files.length){files=a.map(u=>({blob:du2b(u),url:u}));draw()}});
+ if(last)m.append(btn('Ver el último análisis',()=>show(last,res)));m.append(sec('Historial de análisis',hl));drawH()};
 const EV=[['Navidad','12-25','árboles, luces, regalos'],['Año Nuevo','01-01','cuenta regresiva, brillos'],['San Valentín','02-14','corazones, parejas'],['Día de las Madres','05-10','flores, abrazos'],['Día del Padre','06-21','herramientas, abrazos'],['Día de los Niños','04-30','juegos, globos'],['Día de Muertos','11-02','velas, flores naranja'],['Halloween','10-31','calabazas, luces'],['Black Friday','11-27','ofertas, bolsas'],['Cumpleaños','','todo el año: globos, velas']];
 T['Fechas']=m=>{const fx=st.g('fechas',{}),c=E('input');c.placeholder='País (para recordar tus fechas)';c.value=fx._p||'';c.onchange=()=>{fx._p=c.value;st.s('fechas',fx)};
  m.append(sec('Fechas clave',E('p','mut','Cambia la fecha según tu país. Empieza 4 a 6 semanas antes.'),c));
@@ -172,6 +185,7 @@ const TABS=['Analizar','Fechas','Stickers y marcos','Música','Requisitos','Mis 
 function nav(){const n=$('#nv');n.textContent='';TABS.forEach((t,i)=>n.append(btn(t,()=>{cur=i;nav();page()},i==cur?'on':'')))}
 function page(){const m=$('#mn');m.textContent='';T[TABS[cur]](m)}
 function lg(){const d=$('#lg');d.textContent='';d.append(E('b','','Idioma de la plantilla:'));['Inglés','Español'].forEach(l=>d.append(btn(l,()=>{lang=l;st.s('lang',l);lg()},l==lang?'on':'')))}
+if(last&&!st.g('hist',[]).length)saveHist(last);
 lg();kp();nav();page();
 </script></body></html>
 <script src="banco.js"></script>

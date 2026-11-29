@@ -133,7 +133,7 @@ T['Analizar']=m=>{let files=[];
  const persist=()=>{idb.set('caps',files.map(f=>f.url))};
  const hl=E('div');
  const drawH=()=>{hl.textContent='';const a=st.g('hist',[]);if(!a.length){hl.append(E('p','mut','Aquí se guardan tus análisis. Se borran solo cuando tú lo decides.'));return}
-  a.forEach(h=>{const r=E('div','cp'),bx=E('div');bx.style.cssText='display:flex;gap:6px;flex:none';r.append(E('span','',h.nombre+' · '+h.fecha));bx.append(btn('Ver',()=>{show(h.data,res);res.scrollIntoView({behavior:'smooth'})},'sm'),btn('Borrar',()=>{if(!confirm('¿Borrar este análisis del historial?'))return;st.s('hist',st.g('hist',[]).filter(x=>x.id!==h.id));drawH()},'sm'));r.append(bx);hl.append(r)})};
+  a.forEach(h=>{const r=E('div','cp'),bx=E('div');bx.style.cssText='display:flex;gap:6px;flex:none';r.append(E('span','',h.nombre+' · '+h.fecha));bx.append(btn('Ver',()=>{show(h.data,res);res.scrollIntoView({behavior:'smooth'})},'sm'),btn('Borrar',()=>{if(!confirm('¿Borrar este análisis del historial?'))return;st.s('hist',st.g('hist',[]).filter(x=>x.id!==h.id));drawH()},'sm'));r.append(bx);hl.append(r)});hl.append(btn('🗑️ Borrar todo el historial',()=>{if(!confirm('¿Borrar TODOS los análisis del historial? No se puede deshacer.'))return;st.s('hist',[]);last=null;st.s('last',null);drawH();toast('Historial borrado')},'big'))};
  const clr=btn('🧹 Limpiar capturas y resultado',()=>{if(!confirm('¿Borrar las capturas y el resultado de la pantalla? Tu historial se queda guardado.'))return;files=[];persist();res.textContent='';pr.textContent='';draw();toast('Listo: todo limpio')},'big');
  function draw(){th.textContent='';files.forEach((f,i)=>{const im=E('img');im.src=f.url;im.title='Tocar para quitar';im.onclick=()=>{files.splice(i,1);persist();draw()};th.append(im)});cnt.textContent=files.length+' de 16';go.disabled=!files.length}
  inp.onchange=async()=>{const a=[...inp.files].slice(0,16-files.length);inp.value='';pr.textContent='Preparando capturas...';for(const f of a){try{files.push(await shrink(f))}catch(e){toast(e.message)}}pr.textContent='';persist();draw()};
@@ -191,7 +191,7 @@ const TABS=['Analizar','Fechas','Stickers y marcos','Música','Requisitos','Mis 
 function nav(){const n=$('#nv');n.textContent='';TABS.forEach((t,i)=>n.append(btn(t,()=>{cur=i;nav();page()},i==cur?'on':'')))}
 function page(){const m=$('#mn');m.textContent='';T[TABS[cur]](m)}
 function lg(){const d=$('#lg');d.textContent='';d.append(E('b','','Idioma de la plantilla:'));['Inglés','Español'].forEach(l=>d.append(btn(l,()=>{lang=l;st.s('lang',l);lg()},l==lang?'on':'')))}
-if(last&&!st.g('hist',[]).length)saveHist(last);
+if(!st.g('histMig',false)){if(last&&!st.g('hist',[]).length)saveHist(last);st.s('histMig',true)}
 lg();kp();nav();page();
 </script></body></html>
 <script src="banco.js"></script>

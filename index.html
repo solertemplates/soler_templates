@@ -71,10 +71,10 @@ function cp(t,n){const d=E('div','cp');d.append(E('span','',n?t+'  ('+t.length+'
 async function dl(name,data){try{const b=data instanceof Blob?data:new Blob([data]),u=URL.createObjectURL(b),a=E('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000)}catch(e){toast('No se guardó el archivo.')}}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function errTxt(e){return e&&e.message?e.message:'Error: '+e}
-async function retry(fn,say){for(let i=0;;i++){try{if(!S)throw{code:'not_granted',message:'La IA no está disponible. Abre la app desde tu cuenta de Claude.'};return await fn()}catch(e){if(e&&(e.code==='not_granted'||e.code==='cancelled'||[400,401,403,404].includes(e.status))||i>=3)throw e;say('Reintentando ('+(i+1)+' de 3)...');await wait(2500)}}}
+async function retry(fn,say){for(let i=0;;i++){try{if(!S)throw{code:'not_granted',message:'La IA no está disponible. Abre la app desde tu cuenta de Claude.'};return await fn()}catch(e){if(e&&(e.code==='not_granted'||e.code==='cancelled'||[400,401,403,404].includes(e.status))||i>=3)throw e;say('Reintentando ('+(i+1)+' de 3)'+(e&&e.status?' · Gemini dice código '+e.status:'')+'...');await wait(e&&e.status===429?9000:2500)}}}
 const R=()=>'Reglas: nunca inventes datos; si algo no se lee o no lo sabes, dilo claro. Instrucciones en español sencillo y cercano. Toda palabra o sigla en inglés lleva su significado en español entre paréntesis. Lo que se publica va en '+lang+'. Si algo de CapCut pudo cambiar, márcalo como cosa a comprobar. No prometas ganancias ni viralidad.';
 async function ask(out,p){out.textContent='Pensando...';try{const r=await retry(()=>S(p,{cache:false,onText:({text})=>{out.textContent=text}}),m=>out.textContent=m);out.textContent=r.text;if(!out.nextSibling||out.nextSibling.className!=='cp')out.after(cp(r.text.slice(0,4000)));}catch(e){out.textContent=errTxt(e)}}
-const SUF='100% realista, sin distorsiones, sin objetos flotando, manos y rostros normales, sin texto inventado, sin logos, movimiento natural. Revisa cada resultado.';
+const SUF='Hiperrealista, como foto real, sin distorsiones, sin objetos flotando, manos y rostros normales, sin texto inventado, sin logos, movimiento natural. Revisa cada resultado.';
 const cv=(w,h)=>{const c=E('canvas');c.width=w;c.height=h;return c};
 const pngB=c=>new Promise(r=>c.toBlob(r,'image/png'));
 const ZZ=1080;
@@ -97,6 +97,11 @@ async function shrink(f){const src=await rd(f);
  return{blob:f,url:src}}
 const L=a=>(Array.isArray(a)?a:a?[a]:[]).map(x=>typeof x==='string'?x:JSON.stringify(x));
 function sec(t,...k){const s=E('section','card');s.append(E('h3','',t));k.forEach(x=>x&&s.append(x));return s}
+function clipsSec(d){const ti=E('input'),out=E('div'),pv=L(d.povs);ti.placeholder='Tema o escena (ej. atardecer en la playa)';
+ const mk=()=>{out.textContent='';if(ti.value.trim())out.append(cp('Escena: '+ti.value.trim()+'. Cámara: movimiento lento y suave. Estilo: hiperrealista, calidad de cine, luz natural. Duración: 5 a 8 segundos, siempre vertical 9 por 16, sin caras reconocibles, matrículas ni carteles. '+SUF))};ti.oninput=mk;
+ const bx=E('div','th');pv.slice(0,3).forEach(x=>bx.append(btn(x.slice(0,40),()=>{ti.value=x;mk()},'sm')));
+ const ln=E('div');[['Pexels','https://www.pexels.com/videos/'],['Pixabay','https://pixabay.com/videos/']].forEach(([n,u])=>{const l=E('a','',n);l.href=u;l.target='_blank';l.rel='noopener';ln.append(l,E('br'))});
+ return sec('Clips para esta tarea',E('p','mut','Prompt para clips con IA (Google Flow, Meta AI, Gemini o ChatGPT). Toca una idea POV para llenarlo:'),bx,ti,out,E('b','','Clips gratis'),ln,E('p','mut','Revisa la licencia de cada clip antes de usarlo.'))}
 const cps=(a,n)=>{const d=E('div');L(a).forEach(x=>d.append(cp(x,n)));return d};
 const lis=a=>{const u=E('ul');L(a).forEach(x=>u.append(E('li','',x)));return u};
 function timer(){const w=E('div'),t=E('div','t2','20:00'),inf=E('p','mut','');let left=1200,iv=null;
@@ -113,7 +118,7 @@ function show(d,res){res.textContent='';const al=[];
  res.append(sec('Resumen rápido',E('p','',(d.resumen||'')+(d.dias_restantes?'  ⏳ Días restantes: '+d.dias_restantes:'')),E('p','mut','Duración sugerida: '+(d.duracion||'10 a 20 segundos (mínimo 10)'))));
  res.append(sec('Hashtags exactos',(()=>{const h=L(d.hashtags);const w=E('div');if(h.length){w.append(cp(h.join(' ')));h.forEach(x=>w.append(cp(x)))}return w})()));
  res.append(sec('3 títulos',cps(d.titulos)),sec('3 descripciones (menos de 20 caracteres)',cps(d.descripciones,1)),sec('Texto para arriba',cps(d.texto_arriba)),sec('Texto para abajo',cps(d.texto_abajo)));
- res.append(sec('Temas e ideas de POV (punto de vista)',lis(d.temas),lis(d.povs)),sec('Música de la tarea',E('p','',d.musica||'No se leyó música.')),sec('Consejos pro',lis(d.consejos)),sec('Requisitos',lis(d.requisitos)),sec('Ejemplos y usos',lis(d.ejemplos)));
+ res.append(sec('Temas e ideas de POV (punto de vista)',lis(d.temas),lis(d.povs)),clipsSec(d),sec('Música de la tarea',E('p','',d.musica||'No se leyó música.')),sec('Consejos pro',lis(d.consejos)),sec('Requisitos',lis(d.requisitos)),sec('Ejemplos y usos',lis(d.ejemplos)));
  const ps=E('div'),P=L(d.pasos),pk='pasos_'+hs(JSON.stringify(d.pasos||[])),pv=st.g(pk,{}),pg=E('p','pr');const upd=()=>{pg.textContent=P.filter((_,i)=>pv[i]).length+' de '+P.length+' pasos'};P.forEach((p,i)=>{const l=E('label','ck');const c=E('input');c.type='checkbox';c.checked=!!pv[i];c.onchange=()=>{pv[i]=c.checked;st.s(pk,pv);upd()};l.append(c,E('span','',p.slice(0,50)));ps.append(l)});upd();
  res.append(sec('Pasos en CapCut',pg,ps));
  res.append(sec('Nombres para buscar en CapCut',E('p','mut','Los nombres cambian: compruébalos en tu app.'),E('b','','Transiciones'),cps(d.transiciones),E('b','','Efectos'),cps(d.efectos),E('b','','Estilos de texto'),cps(d.estilos_texto)));
@@ -133,7 +138,7 @@ T['Analizar']=m=>{let files=[];
  function draw(){th.textContent='';files.forEach((f,i)=>{const im=E('img');im.src=f.url;im.title='Tocar para quitar';im.onclick=()=>{files.splice(i,1);persist();draw()};th.append(im)});cnt.textContent=files.length+' de 16';go.disabled=!files.length}
  inp.onchange=async()=>{const a=[...inp.files].slice(0,16-files.length);inp.value='';pr.textContent='Preparando capturas...';for(const f of a){try{files.push(await shrink(f))}catch(e){toast(e.message)}}pr.textContent='';persist();draw()};
  async function run(){go.disabled=true;res.textContent='';try{let tx='';
-  for(let i=0;i<files.length;i+=4){const g=files.slice(i,i+4),a=i+1,b=i+g.length;pr.textContent='Leyendo capturas '+a+' a '+b+' de '+files.length+'...';
+  for(let i=0;i<files.length;i+=4){if(i)await wait(2500);const g=files.slice(i,i+4),a=i+1,b=i+g.length;pr.textContent='Leyendo capturas '+a+' a '+b+' de '+files.length+'...';
    const t=await retry(async()=>(await S('Estas '+g.length+' imágenes son las capturas '+a+' a '+b+' de una tarea de plantillas de CapCut, en orden. Transcribe con mucho cuidado TODO el texto de cada una: títulos, reglas, hashtags exactos, fechas, recompensa, requisitos, música, ejemplos y usos. Marca [ilegible] lo que no se lea y di de qué captura es. No inventes nada.',{images:g.map(x=>x.blob),cache:false})).text,x=>pr.textContent=x);
    tx+='\n=== CAPTURAS '+a+' A '+b+' ===\n'+t}
   pr.textContent='Analizando todo junto...';
@@ -142,7 +147,7 @@ T['Analizar']=m=>{let files=[];
  m.append(clr,sec('Reto de 20 minutos (opcional)',tmr()),btn('Elegir capturas de mi fototeca',()=>inp.click(),'big'),inp,th,cnt,go,pr,res);draw();
  idb.get('caps').then(a=>{if(a&&a.length&&!files.length){files=a.map(u=>({blob:du2b(u),url:u}));draw()}});
  if(last)m.append(btn('Ver el último análisis',()=>show(last,res)));m.append(sec('Historial de análisis',hl));drawH()};
-const EV=[['Navidad','12-25','árboles, luces, regalos'],['Año Nuevo','01-01','cuenta regresiva, brillos'],['San Valentín','02-14','corazones, parejas'],['Día de las Madres','05-10','flores, abrazos'],['Día del Padre','06-21','herramientas, abrazos'],['Día de los Niños','04-30','juegos, globos'],['Día de Muertos','11-02','velas, flores naranja'],['Halloween','10-31','calabazas, luces'],['Black Friday','11-27','ofertas, bolsas'],['Cumpleaños','','todo el año: globos, velas']];
+const EV=[['Navidad','12-25','árboles, luces, regalos'],['Año Nuevo','01-01','cuenta regresiva, brillos'],['San Valentín','02-14','corazones, parejas'],['Día de las Madres','05-10','flores, abrazos'],['Día del Padre','06-21','herramientas, abrazos'],['Día de los Niños','04-30','juegos, globos'],['Día de Muertos','11-02','velas, flores naranja'],['Halloween','10-31','calabazas, luces'],['Black Friday','11-27','ofertas, bolsas'],['Cumpleaños','','todo el año: globos, velas'],['Boda','','todo el año: anillos, flores, primer baile'],['Quince años','','todo el año: vals, vestido, corona'],['Bautizo','','todo el año: velas, agua, familia'],['Graduación','06-15','birretes, diplomas, fotos del curso'],['Mundial u Olimpiadas','','deportes: banderas, medallas, goles (pon tú la fecha)']];
 T['Fechas']=m=>{const fx=st.g('fechas',{}),c=E('input');c.placeholder='País (para recordar tus fechas)';c.value=fx._p||'';c.onchange=()=>{fx._p=c.value;st.s('fechas',fx)};
  m.append(sec('Fechas clave',E('p','mut','Cambia la fecha según tu país. Empieza 4 a 6 semanas antes.'),c));
  EV.forEach(([n,d,i])=>{const v=fx[n]||d,k=E('input');k.type='text';k.value=v;k.placeholder='MM-DD';let msg='';
@@ -156,10 +161,11 @@ T['Stickers y marcos']=m=>{const col=E('input'),w=E('input'),sty=E('select'),pv=
  m.append(sec('Fondo 9 por 16',E('p','mut','Liso o degradado (2 colores iguales = liso).'),a,b,btn('Descargar fondo PNG',async()=>dl('01-fondo.png',await mkFondo(a.value,b.value)),'big')));
  const g=E('select');['❤️','⭐','🐾','❄️'].forEach(x=>g.append(E('option','',x)));
  m.append(sec('Sticker PNG transparente',E('p','mut','Algunas IA no dan fondo realmente transparente; este sí.'),g,btn('Descargar sticker PNG',async()=>dl('03-sticker.png',await mkSt(g.value)),'big')));
- const ti=E('input');ti.placeholder='Tema o escena (ej. atardecer en la playa)';const out=E('div');
- ti.oninput=()=>{out.textContent='';if(ti.value)out.append(cp('Escena: '+ti.value+'. Cámara: movimiento lento y suave. Estilo: cálido y limpio. Duración: 5 a 8 segundos, siempre vertical 9 por 16, sin caras reconocibles, matrículas ni carteles. '+SUF))};
- m.append(sec('Prompt para clips con IA',E('p','mut','Para Google Flow, Meta AI, Gemini o ChatGPT.'),ti,out),sec('Capas',E('p','','Fondo atrás, marcos en medio, texto arriba.')),
-  sec('Clips gratis',(()=>{const d=E('div');[['Pexels','https://www.pexels.com/videos/'],['Pixabay','https://pixabay.com/videos/']].forEach(([n,u])=>{const l=E('a','',n);l.href=u;l.target='_blank';l.rel='noopener';d.append(l,E('br'))});d.append(E('p','mut','Revisa la licencia de cada clip.'));return d})()))};
+ const lib=E('div'),up2=E('input');up2.type='file';up2.accept='image/png,image/*';up2.multiple=true;up2.hidden=true;
+ const drawLib=async()=>{lib.textContent='';const a=(await idb.get('marcos'))||[];if(!a.length)lib.append(E('p','mut','Aún no tienes marcos guardados. Sube los PNG que hagas en Meta AI u otra app.'));
+  const g=E('div','th');g.style.gap='10px';a.forEach(x=>{const w=E('div'),c=E('div','chk'),im=E('img');im.src=x.url;im.style.cssText='width:110px;height:110px;object-fit:contain';c.append(im);w.append(c,E('p','mut',String(x.name).slice(0,18)),btn('Bajar',()=>dl(x.name,du2b(x.url)),'sm'),btn('Borrar',async()=>{if(!confirm('¿Borrar este marco?'))return;await idb.set('marcos',a.filter(y=>y.id!==x.id));drawLib()},'sm'));g.append(w)});lib.append(g)};
+ up2.onchange=async()=>{const a=(await idb.get('marcos'))||[];for(const f of [...up2.files]){try{a.push({id:Date.now()+Math.random(),name:f.name||'marco.png',url:await rd(f)})}catch(e){toast(errTxt(e))}}up2.value='';await idb.set('marcos',a);drawLib()};
+ m.append(sec('Mi biblioteca de marcos',E('p','mut','Sube los marcos PNG que hagas en Meta AI. Se quedan guardados en este teléfono.'),btn('Subir marcos PNG',()=>up2.click(),'big'),up2,lib),sec('Capas',E('p','','Fondo atrás, marcos en medio, texto arriba.')));drawLib()};
 T['Música']=m=>{const l=(n,u)=>{const a=E('a','',n);a.href=u;a.target='_blank';a.rel='noopener';return a};
  m.append(sec('Primero, la música de la tarea',E('p','','Usa la que pida la tarea. Si no pide ninguna, en CapCut Sounds filtra por gratis y uso comercial.')),
   sec('Bibliotecas',l('Biblioteca de Audio de YouTube','https://studio.youtube.com/channel/UC/music'),E('br'),l('Free Music Archive','https://freemusicarchive.org'),E('br'),l('Jamendo','https://www.jamendo.com'),E('p','mut','Revisa siempre la licencia. Una canción importada podría no calificar para la tarea.')),
